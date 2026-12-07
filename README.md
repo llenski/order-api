@@ -1,6 +1,41 @@
 # Order API — Professional Spring Boot Backend
 
+[![Java CI with Maven](https://github.com/llenski/order-api/actions/workflows/maven.yml/badge.svg)](https://github.com/llenski/order-api/actions/workflows/maven.yml)
+![Java 17](https://img.shields.io/badge/Java-17-ED8B00)
+![Spring Boot 3](https://img.shields.io/badge/Spring_Boot-3.3.5-6DB33F)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+
 Order Management API in Java 17 + Spring Boot 3, built to show how a production-style backend is organised — not just a CRUD.
+
+## Test it in 1 minute
+
+```bash
+mvn spring-boot:run
+./scripts/demo.sh
+```
+
+Seed data is loaded automatically: 3 customers (Ana, Bruno, Carla) and 5 products (Keyboard R$ 250, Mouse R$ 120, Monitor R$ 600, Headset R$ 180, Webcam R$ 350). Or import `order-api.postman_collection.json` into Postman and run the Auth requests first.
+
+### Authentication (JWT)
+
+Every endpoint except `/api/auth/**`, Swagger and the H2 console requires a JWT:
+
+```bash
+# Login as the seeded admin (demo only — change in production)
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "admin@orderapi.com", "password": "admin123"}'
+# -> {"token": "...", "email": "admin@orderapi.com", "role": "ADMIN"}
+
+# Use the token
+curl http://localhost:8080/api/orders \
+  -H "Authorization: Bearer <token>"
+```
+
+Register a new user (role `USER`): `POST /api/auth/register` with `name`, `email` and `password` (min. 8 characters).
+Product creation / update / deactivation requires `ADMIN`; orders require any authenticated user.
+Set a real secret in production with the `JWT_SECRET` environment variable (min. 32 characters).
+
 
 ## What it does
 
@@ -52,9 +87,10 @@ Client -> OrderController -> OrderService -> OrderFactory -> Order / DiscountStr
 - Bean Validation on every request (`@NotBlank`, `@DecimalMin`, `@Email`, …) with a single `GlobalExceptionHandler` returning `400` / `404` / `422` in one consistent shape.
 - JPA Auditing (`createdAt` / `updatedAt`) on every entity.
 - OpenAPI / Swagger UI via springdoc.
-- Tests: unit tests for the discount rules, the state machine and the order factory; integration tests for the controllers with MockMvc.
+- Tests: unit tests for the discount rules, the state machine and the order factory; integration tests for the controllers with MockMvc, including auth (login, register, unauthenticated access). Coverage report with JaCoCo: run `mvn test` and open `target/site/jacoco/index.html`.
 - GitHub Actions CI (`mvn test` on every push to `main`).
 - Dockerfile (multi-stage) + `docker-compose.yml` (API + PostgreSQL 16).
+- Security: Spring Security (stateless) + JWT, BCrypt passwords, roles `USER` / `ADMIN`.
 
 ## Endpoints
 
@@ -129,7 +165,7 @@ docker compose up --build
 
 - **H2 by default, Postgres in Docker:** zero setup to run and review; Postgres is one `docker compose up` away, configured through environment variables.
 - **No Flyway yet:** `ddl-auto` is fine for a portfolio project; in production the next step would be Flyway migrations.
-- **No authentication yet:** deliberately out of scope — the next step would be Spring Security + JWT, and the layered structure already isolates where it would plug in (a filter in `infrastructure`, roles on the controllers).
+- **Security is in place, with a demo admin:** the seeded admin (`admin@orderapi.com` / `admin123`) exists only so the API is testable in 1 minute — remove it and set `JWT_SECRET` before any real deployment.
 - **Money as `BigDecimal`:** never `double` for money; prices are snapshotted on the order item so later price changes do not rewrite history.
 
 ## Author
